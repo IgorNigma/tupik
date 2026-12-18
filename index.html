@@ -2338,9 +2338,19 @@ var App = (function () {
     entry.syn.forEach(function (sct) { L.push('— ' + sct.t + ': ' + sct.p.join(' ').replace(/<[^>]+>/g, '')); });
     return L.join('\n').slice(0, 3700);
   }
-  function sendReport(entry) {
+  function reviewHtml(entry, responses) {
+    var css = (document.querySelector('style') || {}).textContent || '';
+    var res = entry.res, u = tgUser();
+    var who = u ? U.esc([u.first_name, u.last_name].filter(Boolean).join(' ')) : '';
+    var rows = responses.map(function (r, i) { var h = reviewRow(r, i); return r.u === 0 ? h.replace('<details>', '<details open>') : h; }).join('');
+    return '<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Тупик — разбор ' + who + '</title><style>' + css + '</style></head><body>' +
+      '<svg width="0" height="0" style="position:absolute"><defs><pattern id="hatchP" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect width="6" height="6" fill="#1B1E25"/><line x1="0" y1="0" x2="0" y2="6" stroke="#ECE9E2" stroke-width="2.2"/></pattern></defs></svg>' +
+      '<div id="app"><div class="brand"><div class="logo">Т</div><div><h1>Разбор ответов' + (who ? ': ' + who : '') + '</h1><div class="sub">' + fmtDate(res.date) + ' · IQ ' + res.iq + ' · верно ' + res.correct + ' из ' + res.total + ' · ошибки раскрыты, верные ответы свёрнуты</div></div></div>' +
+      '<div class="sect panel review">' + rows + '</div></div></body></html>';
+  }
+  function sendReport(entry, responses) {
     if (!TG || !CFG.workerUrl) return;
-    var payload = JSON.stringify({ initData: TG.initData, report: reportText(entry) });
+    var payload = JSON.stringify({ initData: TG.initData, report: reportText(entry), reviewHtml: responses ? reviewHtml(entry, responses) : '' });
     fetch(CFG.workerUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: payload })
       .then(function (r) { if (!r.ok) throw 0; })
       .catch(function () { var st = Store.settings(); var q = st.pending || []; q.push(payload); Store.setSettings({ pending: q.slice(-5) }); });
@@ -2510,7 +2520,7 @@ var App = (function () {
     entry.hIndex = Store.history().length - 1;
     lastResult = { entry: entry, responses: sess.responses };
     showResult(entry, sess.responses);
-    sendReport(entry);
+    sendReport(entry, sess.responses);
     sess = null;
   }
 
